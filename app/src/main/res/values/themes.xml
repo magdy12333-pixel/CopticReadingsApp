@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.CopticReadingsApp" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">@color/coptic_brown</item>
+        <item name="colorPrimaryDark">@color/coptic_brown_dark</item>
+        <item name="colorAccent">@color/coptic_brown</item>
+        <item name="android:statusBarColor">@color/coptic_brown</item>
+        <item name="android:navigationBarColor">@color/coptic_brown_dark</item>
+        <item name="android:windowBackground">@color/coptic_cream</item>
+    </style>
+</resources>

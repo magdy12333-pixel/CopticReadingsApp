@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5c3a21">
+<title>مكتبة القراءات القبطية الصوتية</title>
+<style>
+:root{--brown:#5c3a21;--cream:#f4f1ea;--paper:#fff;--line:#e4d8c8}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:Tahoma,Arial,sans-serif;background:var(--cream);margin:0;padding:12px;color:#30251d;text-align:center}
+header{max-width:850px;margin:0 auto 14px;background:var(--brown);color:#fff;padding:20px 12px;border-radius:16px}
+h1{font-size:22px;margin:0 0 8px}header p{margin:0;color:#f1dfca;font-size:14px;line-height:1.8}
+.panel{max-width:850px;margin:12px auto;background:var(--paper);padding:14px;border-radius:14px;box-shadow:0 2px 8px #0001}
+.months{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.month-btn,.action{border:1px solid var(--brown);background:#f4e6d1;color:var(--brown);border-radius:10px;padding:12px 7px;font-size:15px;font-weight:bold;cursor:pointer;font-family:inherit}
+.month-btn.active,.action.primary{background:var(--brown);color:#fff}
+.action{font-size:12px;padding:9px 8px;margin:3px;display:inline-block}
+.danger{border-color:#a33;color:#a33;background:#fff5f2}
+.note{font-size:13px;line-height:1.9;color:#66584b}
+#status{font-size:14px;line-height:1.8;margin:8px auto;color:#55483e}
+table{width:100%;max-width:850px;margin:12px auto;border-collapse:collapse;background:white;table-layout:fixed}
+th,td{border:1px solid var(--line);padding:8px 5px;vertical-align:middle}
+th{background:var(--brown);color:white}
+tr:nth-child(even){background:#faf8f5}
+.day-col{width:23%}.sound-col{width:57%}.edit-col{width:20%}
+audio{display:block;width:100%;max-width:none;height:48px;min-width:0;margin-top:4px}
+.day-edit{width:100%;max-width:none;min-width:0;padding:6px 3px;border:1px solid var(--line);border-radius:7px;font:inherit;font-size:12px;text-align:center}
+.file-input{display:none}
+.missing{color:#b3261e;font-size:12px;font-weight:bold}
+.saved{color:#188038;font-size:12px;font-weight:bold}
+.playing{background:#e0f2e5!important;outline:2px solid #278544}
+.actions{min-width:0}
+.actions .action{display:block;width:100%;margin:3px 0;white-space:normal;line-height:1.3}
+.day-save{margin-top:4px;width:100%}
+@media(max-width:520px){
+  body{padding:6px}
+  .panel{padding:8px}
+  th,td{font-size:11px;padding:5px 3px}
+  .day-col{width:23%}.sound-col{width:55%}.edit-col{width:22%}
+  .action{font-size:10px;padding:6px 3px;margin:2px}
+  .actions .action{margin:3px 0;padding:6px 2px}
+  .day-edit{font-size:11px;padding:5px 2px}
+  audio{height:48px;min-width:0}
+}
+</style></head>
+<body>
+<header><h1>مكتبة القراءات القبطية الصوتية</h1><p>شهور السنة القبطية الاثنا عشر، بالإضافة إلى شهر النسيء (6 أيام)</p></header>
+<section class="panel"><div class="months" id="months"></div>
+<p class="note">اختر الشهر. يمكنك تعديل أسماء الأيام والقراءات، وإضافة أو حذف أيام، وإضافة الصوت أو استبداله أو حذفه. تظهر علامة خضراء عند حفظ الصوت، وحمراء عند عدم وجوده، ويتلون صف اليوم بالأخضر أثناء تشغيل الصوت. يمكنك إضافة ملفات الشهر دفعة واحدة؛ وتتم مطابقة اسم الملف مع اسم اليوم أو رقمه، مع تجاوز الملفات غير المطابقة أو الملتبسة.</p></section>
+<section class="panel"><h2 id="monthTitle">قراءات شهر توت</h2>
+<button class="action primary" id="addDay">＋ إضافة يوم / قراءة</button>
+<button class="action" id="bulkPick">إضافة ملفات الشهر دفعة واحدة</button>
+<input class="file-input" id="bulkFiles" type="file" accept="audio/*,.mp3" multiple>
+<button class="action" id="backup">تصدير نسخة احتياطية</button>
+<label class="action" for="restoreFile">استعادة نسخة احتياطية</label>
+<input class="file-input" id="restoreFile" type="file" accept=".json,application/json">
+<div id="status">جارٍ تجهيز المكتبة...</div></section>
+<table><thead><tr><th class="day-col">اليوم / القراءة</th><th class="sound-col">مشغل الصوت وحالة الحفظ</th><th class="edit-col">التعديل</th></tr></thead><tbody id="rows"></tbody></table>
+<script>
+const monthDefs=[
+{id:"tout",name:"توت",days:30},{id:"baba",name:"بابه",days:30},
+{id:"hatour",name:"هاتور",days:30},{id:"kiahk",name:"كيهك",days:30},
+{id:"toba",name:"طوبه",days:30},{id:"amshir",name:"أمشير",days:30},
+{id:"baramhat",name:"برمهات",days:30},{id:"baramouda",name:"برموده",days:30},
+{id:"bashans",name:"بشنس",days:30},{id:"baouna",name:"بؤونه",days:30},
+{id:"abib",name:"أبيب",days:30},{id:"mesra",name:"مسرى",days:30},
+{id:"nasie",name:"النسيء",days:6}];
+const DB_NAME="CopticReadingsLibrary",DB_VERSION=1;
+const BACKUP_FILENAME="نسخة_احتياطية_مكتبة_القراءات_السنة_القبطية.json";
+let db,current="tout",data={},urls=new Map(),backupBusy=false;
+const $=id=>document.getElementById(id);
+
+function defaults(){
+  const o={};
+  for(const m of monthDefs){
+    o[m.id]=Array.from({length:m.days},(_,i)=>({
+      id:m.id+"-day-"+(i+1),
+      name:m.id==="nasie"?"اليوم "+(i+1):(i+1)+m.name
+    }));
+    if(m.id!=="nasie"){
+      ["الأحد الأول","الأحد الثاني","الأحد الثالث","الأحد الرابع","الأحد الخامس"].forEach((n,i)=>
+        o[m.id].push({id:m.id+"-sun-"+(i+1),name:n})
+      );
+    }
+  }
+  return o;
+}
+
+function openDB(){
+  return new Promise((res,rej)=>{
+    const q=indexedDB.open(DB_NAME,DB_VERSION);
+    q.onupgradeneeded=()=>{
+      const d=q.result;
+      if(!d.objectStoreNames.contains("audio"))d.createObjectStore("audio",{keyPath:"id"});
+    };
+    q.onsuccess=()=>res(q.result);
+    q.onerror=()=>rej(q.error);
+  });
+}
+function txStore(mode="readonly"){return db.transaction("audio",mode).objectStore("audio");}
+function allRecords(){return new Promise((res,rej)=>{const q=txStore().getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>rej(q.error);});}
+function putRecord(r){return new Promise((res,rej)=>{const tx=db.transaction("audio","readwrite");tx.objectStore("audio").put(r);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);});}
+function deleteRecord(id){return new Promise((res,rej)=>{const tx=db.transaction("audio","readwrite");tx.objectStore("audio").delete(id);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);});}
+function configKey(){return "coptic-editable-config";}
+function getConfig(){return new Promise((res,rej)=>{const q=txStore().get(configKey());q.onsuccess=()=>res(q.result?.data||null);q.onerror=()=>rej(q.error);});}
+async function saveConfig(){await putRecord({id:configKey(),data});}
+function audioId(day){return current+"::"+day.id;}
+function makeUrl(id,blob){if(urls.has(id))URL.revokeObjectURL(urls.get(id));urls.set(id,URL.createObjectURL(blob));}
+function setStatus(s){$("status").textContent=s;}
+
+function stopOtherAudio(activeAudio){
+  document.querySelectorAll("audio").forEach(el=>{
+    if(el!==activeAudio&&!el.paused)el.pause();
+  });
+}
+
+function renderMonths(){
+  $("months").innerHTML="";
+  monthDefs.forEach(m=>{
+    const b=document.createElement("button");
+    b.className="month-btn"+(current===m.id?" active":"");
+    b.textContent="شهر "+m.name;
+    b.onclick=()=>{current=m.id;renderMonths();render();};
+    $("months").append(b);
+  });
+}
+
+async function render(){
+  $("monthTitle").textContent="قراءات شهر "+monthDefs.find(m=>m.id===current).name;
+  const body=$("rows");
+  body.innerHTML="";
+  for(const [index,day] of data[current].entries()){
+    const tr=document.createElement("tr"),
+          name=document.createElement("td"),
+          sound=document.createElement("td"),
+          actions=document.createElement("td");
+
+    const input=document.createElement("input");
+    input.className="day-edit";
+    input.value=day.name;
+    input.setAttribute("aria-label","اسم اليوم أو القراءة");
+    const save=document.createElement("button");
+    save.className="action day-save";
+    save.textContent="حفظ الاسم";
+    save.onclick=async()=>{
+      const v=input.value.trim();
+      if(!v)return;
+      day.name=v;
+      await saveConfig();
+      setStatus("تم حفظ الاسم.");
+      render();
+    };
+    name.append(input,document.createElement("br"),save);
+
+    const key=audioId(day);
+    const hasAudio=urls.has(key);
+    if(hasAudio){
+      const s=document.createElement("span");
+      s.className="saved";
+      s.textContent="● الصوت محفوظ";
+      sound.append(s,document.createElement("br"));
+      const a=document.createElement("audio");
+      a.controls=true;
+      a.preload="none";
+      a.src=urls.get(key);
+      a.onplay=()=>{stopOtherAudio(a);tr.classList.add("playing");};
+      a.onpause=()=>tr.classList.remove("playing");
+      a.onended=()=>tr.classList.remove("playing");
+      sound.append(a);
+    }else{
+      const s=document.createElement("span");
+      s.className="missing";
+      s.textContent="● لا يوجد ملف صوتي";
+      sound.append(s);
+    }
+
+    const file=document.createElement("input");
+    file.type="file";
+    file.accept=".mp3,audio/*";
+    file.className="file-input";
+    const pick=document.createElement("button");
+    pick.className="action primary";
+    pick.textContent=hasAudio?"استبدال الصوت":"إضافة صوت";
+    pick.onclick=()=>file.click();
+    file.onchange=async()=>{
+      const f=file.files[0];
+      if(!f)return;
+      try{
+        await putRecord({id:key,month:current,dayId:day.id,day:day.name,name:f.name,blob:f});
+        makeUrl(key,f);
+        setStatus("تم حفظ الملف الصوتي: "+f.name);
+        render();
+      }catch(e){
+        setStatus("تعذر حفظ الملف. تحقق من مساحة الهاتف.");
+      }
+      file.value="";
+    };
+
+    const removeDay=document.createElement("button");
+    removeDay.className="action danger";
+    removeDay.textContent="حذف اليوم";
+    removeDay.onclick=async()=>{
+      if(confirm("حذف اليوم وملفه الصوتي؟")){
+        await deleteRecord(key);
+        data[current].splice(index,1);
+        await saveConfig();
+        if(urls.has(key)){URL.revokeObjectURL(urls.get(key));urls.delete(key);}
+        setStatus("تم حذف اليوم.");
+        render();
+      }
+    };
+
+    actions.className="actions";
+    actions.append(pick,file);
+    if(hasAudio){
+      const removeAudio=document.createElement("button");
+      removeAudio.className="action danger";
+      removeAudio.textContent="حذف الصوت";
+      removeAudio.onclick=async()=>{
+        if(confirm("حذف الملف الصوتي لهذا اليوم؟")){
+          await deleteRecord(key);
+          if(urls.has(key)){URL.revokeObjectURL(urls.get(key));urls.delete(key);}
+          setStatus("تم حذف الصوت.");
+          render();
+        }
+      };
+      actions.append(removeAudio);
+    }
+    actions.append(removeDay);
+
+    tr.append(name,sound,actions);
+    body.append(tr);
+  }
+}
+
+function normalizeDigits(s){
+  return (s||"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d));
+}
+function normalizeBulkName(s){
+  return normalizeDigits(s||"")
+    .toLowerCase()
+    .replace(/\.[^.]+$/," ")
+    .replace(/[ًٌٍَُِّْـ]/g,"")
+    .replace(/[\s_\-]+/g,"");
+}
+
+$("bulkPick").onclick=()=>$("bulkFiles").click();
+$("bulkFiles").onchange=async e=>{
+  const files=Array.from(e.target.files||[]);
+  if(!files.length)return;
+  const days=data[current],matched=[],skipped=[];
+  for(const f of files){
+    const stem=normalizeBulkName(f.name);
+    let hits=days.filter(d=>{
+      const n=normalizeBulkName(d.name);
+      return n.length>0&&stem.includes(n);
+    });
+    if(hits.length!==1){
+      const asciiName=normalizeDigits(f.name.replace(/\.[^.]+$/,""));
+      const match=asciiName.match(/(?:^|[^0-9])([0-9]{1,2})(?:[^0-9]|$)/);
+      const n=match?Number(match[1]):0;
+      if(hits.length===0&&n>0&&n<=30){
+        const dayNumRegex=new RegExp("(?:^|[^0-9])0?"+n+"(?:[^0-9]|$)");
+        const candidates=days.filter(d=>dayNumRegex.test(normalizeDigits(d.name)));
+        if(candidates.length===1)hits=candidates;
+      }
+    }
+    if(hits.length===1)matched.push({file:f,day:hits[0]});
+    else skipped.push(f.name);
+  }
+  if(!matched.length){
+    setStatus("لم يتم العثور على ملفات تطابق أسماء الأيام بوضوح. أعد تسمية الملفات لتتضمن اسم اليوم أو رقمه.");
+    e.target.value="";
+    return;
+  }
+  const replacing=matched.filter(x=>urls.has(audioId(x.day)));
+  if(replacing.length&&!confirm("يوجد "+replacing.length+" يومًا له صوت محفوظ. هل تريد استبدال هذه الملفات؟")){
+    const old=new Set(replacing.map(x=>x.day.id));
+    for(let i=matched.length-1;i>=0;i--)if(old.has(matched[i].day.id))matched.splice(i,1);
+  }
+  if(!matched.length){
+    setStatus("تم إلغاء الاستبدال.");
+    e.target.value="";
+    return;
+  }
+  try{
+    for(const x of matched){
+      const key=current+"::"+x.day.id;
+      await putRecord({id:key,month:current,dayId:x.day.id,day:x.day.name,name:x.file.name,blob:x.file});
+      makeUrl(key,x.file);
+    }
+    setStatus("تم حفظ "+matched.length+" ملفًا. تم تجاوز "+skipped.length+" ملف غير مطابق أو ملتبس.");
+    render();
+  }catch(err){
+    setStatus("تعذر حفظ بعض الملفات. تحقق من مساحة الهاتف.");
+  }
+  e.target.value="";
+};
+
+$("addDay").onclick=async()=>{
+  const name=prompt("اكتب اسم اليوم أو القراءة الجديدة:");
+  if(!name||!name.trim())return;
+  const id=current+"-custom-"+Date.now();
+  data[current].push({id,name:name.trim()});
+  await saveConfig();
+  setStatus("تمت إضافة اليوم.");
+  render();
+};
+
+function uint8ToBase64(bytes){
+  const chunk=0x8000;
+  let binary="";
+  for(let i=0;i<bytes.length;i+=chunk){
+    binary+=String.fromCharCode.apply(null,bytes.subarray(i,i+chunk));
+  }
+  return btoa(binary);
+}
+
+async function streamBackupToAndroid(){
+  const records=await allRecords();
+  const audioRecords=records.filter(r=>r.id!==configKey()&&r.blob);
+  const bridge=window.AndroidBridge;
+
+  if(!bridge.writeBackupChunk('{"format":"coptic-full-year-backup-v2","config":'+JSON.stringify(data)+',"audio":[')){
+    throw new Error("write_failed");
+  }
+
+  // Must be a multiple of 3 so base64 chunks concatenate seamlessly with no internal padding
+  const sliceSize=98304;
+  for(let idx=0;idx<audioRecords.length;idx++){
+    const r=audioRecords[idx];
+    setStatus("جارٍ تصدير النسخة الاحتياطية... ("+(idx+1)+"/"+audioRecords.length+")");
+    const meta=(idx>0?",":"")+
+      '{"id":'+JSON.stringify(r.id)+
+      ',"month":'+JSON.stringify(r.month||"")+
+      ',"dayId":'+JSON.stringify(r.dayId||"")+
+      ',"day":'+JSON.stringify(r.day||"")+
+      ',"name":'+JSON.stringify(r.name||"audio.mp3")+
+      ',"type":'+JSON.stringify(r.blob.type||"audio/mpeg")+
+      ',"data":"';
+    if(!bridge.writeBackupChunk(meta))throw new Error("write_failed");
+
+    const total=r.blob.size;
+    for(let offset=0;offset<total;offset+=sliceSize){
+      const part=r.blob.slice(offset,Math.min(offset+sliceSize,total));
+      const buf=await part.arrayBuffer();
+      const b64=uint8ToBase64(new Uint8Array(buf));
+      if(!bridge.writeBackupChunk(b64))throw new Error("write_failed");
+    }
+    if(!bridge.writeBackupChunk('"}'))throw new Error("write_failed");
+  }
+
+  if(!bridge.writeBackupChunk("]}")){
+    throw new Error("write_failed");
+  }
+  if(!bridge.finishBackup()){
+    throw new Error("finish_failed");
+  }
+  setStatus("تم إنشاء النسخة الاحتياطية وحفظها بنجاح ("+audioRecords.length+" ملف صوتي).");
+}
+
+window.__onBackupReady=async()=>{
+  try{
+    await streamBackupToAndroid();
+  }catch(e){
+    try{window.AndroidBridge?.abortBackup();}catch(_){}
+    setStatus("تعذر حفظ النسخة الاحتياطية. تحقق من مساحة الهاتف.");
+  }finally{
+    backupBusy=false;
+  }
+};
+window.__onBackupCancelled=()=>{
+  backupBusy=false;
+  setStatus("تم إلغاء تصدير النسخة الاحتياطية.");
+};
+window.__onBackupError=()=>{
+  backupBusy=false;
+  setStatus("تعذر فتح مكان حفظ النسخة الاحتياطية.");
+};
+
+$("backup").onclick=async()=>{
+  if(backupBusy)return;
+  if(window.AndroidBridge&&typeof window.AndroidBridge.startBackup==="function"){
+    backupBusy=true;
+    setStatus("اختر مكان حفظ النسخة الاحتياطية...");
+    window.AndroidBridge.startBackup(BACKUP_FILENAME);
+    return;
+  }
+  try{
+    setStatus("جارٍ إنشاء النسخة الاحتياطية...");
+    const records=await allRecords();
+    const payload={format:"coptic-full-year-backup-v2",config:data,audio:[]};
+    for(const r of records){
+      if(r.id===configKey()||!r.blob)continue;
+      const buf=await r.blob.arrayBuffer();
+      payload.audio.push({
+        id:r.id,month:r.month||"",dayId:r.dayId||"",day:r.day||"",
+        name:r.name||"audio.mp3",type:r.blob.type,data:uint8ToBase64(new Uint8Array(buf))
+      });
+    }
+    const blob=new Blob([JSON.stringify(payload)],{type:"application/json"}),
+          url=URL.createObjectURL(blob),
+          a=document.createElement("a");
+    a.href=url;a.download=BACKUP_FILENAME;a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),2000);
+    setStatus("تم إنشاء النسخة الاحتياطية.");
+  }catch(e){
+    setStatus("تعذر إنشاء النسخة الاحتياطية.");
+  }
+};
+
+$("restoreFile").onchange=async e=>{
+  const f=e.target.files[0];
+  if(!f)return;
+  try{
+    setStatus("جارٍ قراءة النسخة الاحتياطية واستعادتها...");
+    const p=JSON.parse(await f.text());
+    if(!["coptic-six-months-backup-v1","coptic-full-year-backup-v2"].includes(p.format))throw Error("bad_format");
+    const restored=p.config||{};
+    const fresh=defaults();
+    data={};
+    for(const m of monthDefs){
+      const existing=Array.isArray(restored[m.id])?restored[m.id]:[];
+      if(!existing.length){data[m.id]=fresh[m.id];continue;}
+      const byId=new Map(existing.map(d=>[d.id,d]));
+      const merged=fresh[m.id].map(d=>byId.get(d.id)||d);
+      const defaultIds=new Set(fresh[m.id].map(d=>d.id));
+      const custom=existing.filter(d=>!defaultIds.has(d.id));
+      data[m.id]=merged.concat(custom);
+    }
+    await saveConfig();
+    const items=p.audio||[];
+    for(let i=0;i<items.length;i++){
+      const x=items[i];
+      const bin=atob(x.data),bytes=new Uint8Array(bin.length);
+      for(let j=0;j<bin.length;j++)bytes[j]=bin.charCodeAt(j);
+      const blob=new Blob([bytes],{type:x.type||"audio/mpeg"});
+      await putRecord({id:x.id,month:x.month||"",dayId:x.dayId||"",day:x.day||"",blob,name:x.name});
+      makeUrl(x.id,blob);
+    }
+    renderMonths();render();
+    setStatus("تمت استعادة النسخة الاحتياطية ("+items.length+" ملف صوتي).");
+  }catch(err){
+    setStatus("تعذرت الاستعادة. اختر نسخة احتياطية صادرة من هذه المكتبة.");
+  }
+  e.target.value="";
+};
+
+(async()=>{
+  try{
+    db=await openDB();
+    const old=await allRecords();
+    let saved=await getConfig();
+    if(saved){
+      data=saved;
+      const fresh=defaults();
+      for(const m of monthDefs){
+        const existing=Array.isArray(data[m.id])?data[m.id]:[];
+        const byId=new Map(existing.map(d=>[d.id,d]));
+        const merged=fresh[m.id].map(d=>byId.get(d.id)||d);
+        const defaultIds=new Set(fresh[m.id].map(d=>d.id));
+        const custom=existing.filter(d=>!defaultIds.has(d.id));
+        data[m.id]=merged.concat(custom);
+      }
+      await saveConfig();
+    }else{
+      data=defaults();
+      await saveConfig();
+    }
+    for(const r of old){
+      if(r.blob&&r.month&&r.day){
+        const day=(data[r.month]||[]).find(x=>x.name===r.day);
+        if(day){
+          const newId=r.month+"::"+day.id;
+          if(!old.some(z=>z.id===newId)){
+            await putRecord({id:newId,month:r.month,dayId:day.id,day:day.name,name:r.name,blob:r.blob});
+          }
+        }
+      }
+    }
+    for(const r of await allRecords()){
+      if(r.blob&&r.id!==configKey())makeUrl(r.id,r.blob);
+    }
+    if(navigator.storage?.persist){
+      try{await navigator.storage.persist();}catch(e){}
+    }
+    renderMonths();
+    await render();
+    setStatus("تم استرجاع الملفات والتعديلات المحفوظة. الحفظ التلقائي مفعّل.");
+  }catch(e){
+    setStatus("تعذر تشغيل التخزين الدائم داخل التطبيق.");
+  }
+})();
+</script></body></html>
